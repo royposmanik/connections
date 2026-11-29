@@ -2,6 +2,7 @@
 // Links resolve to https://connections.swellgarfo.com/game/<id>
 window.PUZZLES = {
   DATED: [
+    ["29/11/2026", "own-mx217x6m"],
     ["27/11/2026", "own-mwzgxr4k"],
     ["27/11/2026", "own-mwz6vvyf"],
     ["21/11/2026", "own-mwpz5ckm"],
