@@ -246,6 +246,11 @@
   .ybar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--tile); margin: 10px 0 6px; }
   .ybar i { display: block; height: 100%; }
   .year-share { text-align: center; margin: 28px 0 8px; }
+  .year-mix { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 10px; padding: 16px 18px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+  .year-mix .mini-grid { flex: none; }
+  .year-mix div { flex: 1; min-width: 0; }
+  .year-mix b { display: block; font-size: 17px; }
+  .year-mix span { color: var(--muted); font-size: 14px; }
   .year-note { text-align: center; color: var(--muted); font-size: 13px; margin: 14px auto 0; max-width: 46ch; }
   .year-empty { text-align: center; padding: 40px 0; }
   .year-empty p { color: var(--muted); }
@@ -299,7 +304,6 @@
         <div class="cta-row">
           <a class="btn primary" id="playLatest" data-i18n="playLatest">לחידה האחרונה ←</a>
           <button class="btn ghost" id="randomBtn" data-i18n="random">🎲 חידה אקראית</button>
-          <a class="btn ghost" id="mixBtn" href="#/mix" hidden data-i18n="mix">🔀 מיקס מהחידות שפתרתי</a>
         </div>
         <a class="wa-join" href="https://chat.whatsapp.com/GN0yeurPMlY9ABROrkKV80" target="_blank" rel="noopener"><span aria-hidden="true">📲</span><span><b data-i18n="waJoin">צרפו אותי לקבוצת הוואטסאפ</b><small data-i18n="waJoinSub">כדי לקבל התראה כשעולה חידה חדשה</small></span></a>
       </div>
@@ -427,7 +431,8 @@
       desc: "משחק הרביעיות שכבש את העולם – כל החידות מכל הזמנים במקום אחד.",
       lead: "משחק הרביעיות שכבש את העולם. 16 מילים, 4 קבוצות, בלי הגבלת ניסיונות. כל החידות מכל הזמנים, כאן.",
       playLatest: "לחידה האחרונה ←", random: "🎲 חידה אקראית",
-      mix: "🔀 מיקס מהחידות שפתרתי", mixTitle: "🔀 מיקס", mixMeta: "4 קבוצות מ-4 חידות שפתרת", mixFrom: "מחידה #{n}",
+      yMixTitle: "🔀 מיקס מהחידות שפתרת", yMixText: "חידה חדשה: קבוצה אחת מכל אחת מ-4 חידות שפתרת. כל לחיצה, שילוב אחר.", yMixGo: "למיקס ←",
+      mixTitle: "🔀 מיקס", mixMeta: "4 קבוצות מ-4 חידות שפתרת", mixFrom: "מחידה #{n}",
       mixNew: "מיקס חדש 🔀", mixNeed: "צריך לפתור לפחות 4 חידות כדי לקבל מיקס",
       yBanner: "הסיכום השנתי שלך ב-4x4 מוכן", yBannerGo: "לצפייה ←",
       yTitle: "השנה שלך ב-4x4", ySub: "{y} במספרים: כל החידות של השנה ששיחקת.",
@@ -475,7 +480,8 @@
       desc: "The word-grouping game that took over the world – every puzzle ever, in one place.",
       lead: "The word-grouping game that took over the world. 16 words, 4 groups, unlimited tries. Every puzzle ever, right here.",
       playLatest: "Latest puzzle →", random: "🎲 Random puzzle",
-      mix: "🔀 Mix from puzzles I solved", mixTitle: "🔀 Mix", mixMeta: "4 groups from 4 puzzles you solved", mixFrom: "from puzzle #{n}",
+      yMixTitle: "🔀 A mix of puzzles you solved", yMixText: "A new puzzle: one group from each of 4 puzzles you solved. A different mix every time.", yMixGo: "Play the mix →",
+      mixTitle: "🔀 Mix", mixMeta: "4 groups from 4 puzzles you solved", mixFrom: "from puzzle #{n}",
       mixNew: "New mix 🔀", mixNeed: "Solve at least 4 puzzles to get a mix",
       yBanner: "Your 4x4 year in review is ready", yBannerGo: "Take a look →",
       yTitle: "Your year in 4x4", ySub: "{y} in numbers: every puzzle of the year you played.",
@@ -756,7 +762,6 @@
   }
 
   function renderHome() {
-    $("#mixBtn").hidden = solvedPuzzles().length < 4;
     $("#yearBanner").hidden = !(new Date() < new Date(YEAR + 1, 1, 1) && yearStats(YEAR).played);
     const states = list.map(loadState);
     const won = states.filter((s) => s.status === "won").length;
@@ -1071,6 +1076,9 @@
         <div class="ytile lv3"><b>${st.streak}</b><span>${t("yStreak")}</span></div>
       </div>
       <div class="yfacts">${facts.map(([h, p]) => `<div class="yfact"><h3>${h}</h3><p>${p}</p></div>`).join("")}</div>
+      ${solvedPuzzles().length >= 4 ? `<div class="year-mix"><span class="mini-grid" aria-hidden="true"><i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i></span>
+        <div><b>${t("yMixTitle")}</b><span>${t("yMixText")}</span></div>
+        <a class="btn primary sm" href="#/mix">${t("yMixGo")}</a></div>` : ""}
       ${st.archive ? `<p class="year-note" style="font-size:15px;color:var(--text)">${t("yArchive", { n: pz(st.archive) })}</p>` : ""}
       <div class="year-share"><button class="btn primary sm" id="yearShareBtn">${t("yShare")}</button></div>
       <p class="year-note">${t("yNote")}</p>`;
@@ -1114,7 +1122,7 @@
         ${next ? `<a class="btn primary sm" href="#/p/${next.n}">${t("nextPuzzle")}</a>` : `<a class="btn primary sm" href="#/">${t("toAll")}</a>`}
         <button class="btn ghost sm" id="shareBtn">${t("share")}</button>
         <button class="btn ghost sm" id="replayBtn">${t("replay")}</button>
-        ${cur.p.mix || solvedPuzzles().length >= 4 ? `<a class="btn ghost sm" href="#/mix">${t("mixNew")}</a>` : ""}
+        ${cur.p.mix ? `<a class="btn ghost sm" href="#/mix">${t("mixNew")}</a>` : ""}
       </div>
       <a class="wa-join" href="https://chat.whatsapp.com/GN0yeurPMlY9ABROrkKV80" target="_blank" rel="noopener"><span aria-hidden="true">📲</span><span><b>${t("waJoin")}</b><small>${t("waJoinSub")}</small></span></a>
     </div>`;
