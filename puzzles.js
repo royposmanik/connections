@@ -5,7 +5,6 @@ window.PUZZLES = {
     ["26/12/2026", "own-my4mc3hk"],
     ["26/12/2026", "own-my420tmw"],
     ["25/12/2026", "own-my2ulvd0"],
-    ["25/12/2026", "own-my2t1csn"],
     ["19/12/2026", "own-mxuovgrm"],
     ["19/12/2026", "own-mxty7kr6"],
     ["18/12/2026", "own-mxsq6p2t"],
