@@ -299,6 +299,7 @@
         <div class="cta-row">
           <a class="btn primary" id="playLatest" data-i18n="playLatest">לחידה האחרונה ←</a>
           <button class="btn ghost" id="randomBtn" data-i18n="random">🎲 חידה אקראית</button>
+          <a class="btn ghost" id="mixBtn" href="#/mix" hidden data-i18n="mix">🔀 מיקס מהחידות שפתרתי</a>
         </div>
         <a class="wa-join" href="https://chat.whatsapp.com/GN0yeurPMlY9ABROrkKV80" target="_blank" rel="noopener"><span aria-hidden="true">📲</span><span><b data-i18n="waJoin">צרפו אותי לקבוצת הוואטסאפ</b><small data-i18n="waJoinSub">כדי לקבל התראה כשעולה חידה חדשה</small></span></a>
       </div>
@@ -426,6 +427,8 @@
       desc: "משחק הרביעיות שכבש את העולם – כל החידות מכל הזמנים במקום אחד.",
       lead: "משחק הרביעיות שכבש את העולם. 16 מילים, 4 קבוצות, בלי הגבלת ניסיונות. כל החידות מכל הזמנים, כאן.",
       playLatest: "לחידה האחרונה ←", random: "🎲 חידה אקראית",
+      mix: "🔀 מיקס מהחידות שפתרתי", mixTitle: "🔀 מיקס", mixMeta: "4 קבוצות מ-4 חידות שפתרת", mixFrom: "מחידה #{n}",
+      mixNew: "מיקס חדש 🔀", mixNeed: "צריך לפתור לפחות 4 חידות כדי לקבל מיקס",
       yBanner: "הסיכום השנתי שלך ב-4x4 מוכן", yBannerGo: "לצפייה ←",
       yTitle: "השנה שלך ב-4x4", ySub: "{y} במספרים: כל החידות של השנה ששיחקת.",
       ySolved: "חידות שפתרת", ySolvedOf: "מתוך {n} שעלו השנה", yPerfect: "בלי אף טעות", yAvg: "טעויות בממוצע לחידה", yStreak: "רצף פתרונות הכי ארוך",
@@ -472,6 +475,8 @@
       desc: "The word-grouping game that took over the world – every puzzle ever, in one place.",
       lead: "The word-grouping game that took over the world. 16 words, 4 groups, unlimited tries. Every puzzle ever, right here.",
       playLatest: "Latest puzzle →", random: "🎲 Random puzzle",
+      mix: "🔀 Mix from puzzles I solved", mixTitle: "🔀 Mix", mixMeta: "4 groups from 4 puzzles you solved", mixFrom: "from puzzle #{n}",
+      mixNew: "New mix 🔀", mixNeed: "Solve at least 4 puzzles to get a mix",
       yBanner: "Your 4x4 year in review is ready", yBannerGo: "Take a look →",
       yTitle: "Your year in 4x4", ySub: "{y} in numbers: every puzzle of the year you played.",
       ySolved: "puzzles solved", ySolvedOf: "out of {n} released this year", yPerfect: "with zero mistakes", yAvg: "mistakes per puzzle, on average", yStreak: "longest solving streak",
@@ -586,15 +591,17 @@
   function loadState(p) {
     if (memory[p.id]) return memory[p.id];
     let s = null;
-    try { s = JSON.parse(localStorage.getItem(STATE_KEY + p.id)); } catch (e) {}
+    if (!p.mix) try { s = JSON.parse(localStorage.getItem(STATE_KEY + p.id)); } catch (e) {}
     return (memory[p.id] = s || freshState(p));
   }
   function saveState(p, s) {
     memory[p.id] = s;
-    try { localStorage.setItem(STATE_KEY + p.id, JSON.stringify(s)); } catch (e) {}
+    if (!p.mix) try { localStorage.setItem(STATE_KEY + p.id, JSON.stringify(s)); } catch (e) {}
   }
   function freshState(p) {
-    return { order: seededShuffle([...Array(16).keys()], p.id), solved: [], guesses: [], mistakes: 0, status: "new" };
+    const s = { order: seededShuffle([...Array(16).keys()], p.id), solved: [], guesses: [], mistakes: 0, status: "new" };
+    if (p.mix) s.replay = true; // mixes are personal, so they never count in the stats
+    return s;
   }
   function seededShuffle(arr, seedStr) {
     let h = 2166136261;
@@ -653,6 +660,18 @@
       return;
     }
     $("#year").hidden = true;
+    const mx = location.hash.match(/^#\/mix(?:\/(\d+))?$/);
+    if (mx) {
+      if (!mx[1]) { location.replace("#/mix/" + Math.floor(Math.random() * 1e9)); return; }
+      const mp = buildMix(Number(mx[1]));
+      if (!skipTrack) window.va("pageview", { route: "/mix", path: "/mix" });
+      skipTrack = false;
+      if (!mp) { toast(t("mixNeed")); location.replace("#/"); return; }
+      $("#home").hidden = true; $("#game").hidden = false;
+      openGame(mp);
+      window.scrollTo(0, 0);
+      return;
+    }
     const m = location.hash.match(/^#\/p\/(\d+)/);
     const p = m && byN(Number(m[1]));
     // Analytics: report each puzzle as its own page, e.g. /p/191 (grouped under /p/[n]).
@@ -737,6 +756,7 @@
   }
 
   function renderHome() {
+    $("#mixBtn").hidden = solvedPuzzles().length < 4;
     $("#yearBanner").hidden = !(new Date() < new Date(YEAR + 1, 1, 1) && yearStats(YEAR).played);
     const states = list.map(loadState);
     const won = states.filter((s) => s.status === "won").length;
@@ -782,17 +802,39 @@
   // ---------- Game ----------
   let cur = null; // { p, s, sel:Set, busy, revealed }
 
+  const solvedPuzzles = () => list.filter((p) => p.groups && loadState(p).status === "won");
+  function buildMix(seed) {
+    const pool = solvedPuzzles();
+    if (pool.length < 4) return null;
+    let h = seed >>> 0 || 1;
+    const rand = () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const picks = seededShuffle(pool.slice(), "mix" + seed + ":" + attempt).slice(0, 4);
+      // Pair each colour with a different puzzle, in a random order.
+      const order = [0, 1, 2, 3].sort(() => rand() - 0.5);
+      const groups = order.map((k, lvl) => {
+        const src = picks[k], g = src.groups[lvl];
+        return { desc: `${g.desc} · ${t("mixFrom", { n: src.n })}`, words: g.words, level: lvl };
+      });
+      const words = groups.flatMap((g) => g.words);
+      if (new Set(words.map((w) => w.trim().toLowerCase())).size !== 16) continue;
+      return { id: "mix-" + seed, mix: true, n: null, groups, words, title: "", author: "", date: null, intl: false };
+    }
+    return null;
+  }
+
   function openGame(p) {
-    lastGameN = p.n;
+    lastGameN = p.mix ? null : p.n;
     cur = { p, s: loadState(p), sel: new Set(), busy: false, revealed: null, animate: -1 };
-    $("#gTitle").textContent = t("puzzleN", { n: p.n });
+    $("#gTitle").textContent = p.mix ? t("mixTitle") : t("puzzleN", { n: p.n });
     const meta = [];
+    if (p.mix) meta.push(t("mixMeta"));
     if (p.date) meta.push(fmt(p.date));
     if (p.title) meta.push(`<b dir="auto">${esc(p.title)}</b>`);
     if (p.author) meta.push(t("by", { a: `<b dir="auto">${esc(p.author)}</b>` }));
     if (p.intl) meta.push(`<span class="intl">🌍 Playable without Hebrew</span>`);
     $("#gMeta").innerHTML = meta.join(" · ");
-    const prev = byN(p.n - 1), next = byN(p.n + 1);
+    const prev = !p.mix && byN(p.n - 1), next = !p.mix && byN(p.n + 1);
     $("#prevLink").className = prev ? "" : "off"; if (prev) $("#prevLink").href = "#/p/" + prev.n;
     $("#nextLink").className = next ? "" : "off"; if (next) $("#nextLink").href = "#/p/" + next.n;
     // Puzzles made in the studio live only here; swellgarfo ones link back to the original.
@@ -1045,7 +1087,7 @@
   function shareText() {
     const { p, s } = cur;
     const grid = s.guesses.map((g) => g.levels.map((l) => EMOJI[l]).join("")).join("\n");
-    return `4x4 #${p.n}\n${grid}`;
+    return `4x4 ${p.mix ? t("mixTitle") : "#" + p.n}\n${grid}`;
   }
 
   function nextToPlay() {
@@ -1072,6 +1114,7 @@
         ${next ? `<a class="btn primary sm" href="#/p/${next.n}">${t("nextPuzzle")}</a>` : `<a class="btn primary sm" href="#/">${t("toAll")}</a>`}
         <button class="btn ghost sm" id="shareBtn">${t("share")}</button>
         <button class="btn ghost sm" id="replayBtn">${t("replay")}</button>
+        ${cur.p.mix || solvedPuzzles().length >= 4 ? `<a class="btn ghost sm" href="#/mix">${t("mixNew")}</a>` : ""}
       </div>
       <a class="wa-join" href="https://chat.whatsapp.com/GN0yeurPMlY9ABROrkKV80" target="_blank" rel="noopener"><span aria-hidden="true">📲</span><span><b>${t("waJoin")}</b><small>${t("waJoinSub")}</small></span></a>
     </div>`;
